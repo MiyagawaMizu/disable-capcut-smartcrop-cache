@@ -5,14 +5,24 @@ $localAppData = if ($args.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($ar
     $env:LOCALAPPDATA
 }
 
-# Automatically elevate to Administrator and pass the current user's LocalAppData path
+# Automatically elevate to Administrator (supports both local .ps1 file and irm | iex)
 if (-NOT ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
-    $argList = @(
-        "-NoProfile",
-        "-ExecutionPolicy", "Bypass",
-        "-File", "`"$PSCommandPath`"",
-        "`"$localAppData`""
-    )
+    if (-not [string]::IsNullOrWhiteSpace($PSCommandPath)) {
+        $argList = @(
+            "-NoProfile",
+            "-ExecutionPolicy", "Bypass",
+            "-File", "`"$PSCommandPath`"",
+            "`"$localAppData`""
+        )
+    } else {
+        $scriptUrl = "https://raw.githubusercontent.com/MiyagawaMizu/disable-capcut-smartcrop-cache/refs/heads/main/block-smartcrop.ps1"
+        $encodedCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& ([scriptblock]::Create((irm '$scriptUrl'))) '$localAppData'"))
+        $argList = @(
+            "-NoProfile",
+            "-ExecutionPolicy", "Bypass",
+            "-EncodedCommand", $encodedCmd
+        )
+    }
     Start-Process powershell.exe -ArgumentList $argList -Verb RunAs
     exit
 }
